@@ -1,0 +1,58 @@
+import type { EmailAddress } from "@antelopejs/interface-email";
+
+const DEFAULT_BASE_URL = "https://api.resend.com";
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
+export interface ResendConfig {
+  /** Resend API key (`re_…`). A key restricted to sending is enough. */
+  apiKey: string;
+  /** Sender of a message that has no `from`. Its domain must be verified in Resend. */
+  defaultSender?: EmailAddress;
+  /** Regular expressions a recipient must match, for development. Omitted or empty, every recipient is allowed. */
+  emailWhitelist?: string[];
+  /** Milliseconds one API request may take, its retries and waits included. Defaults to 30000. A positive integer. */
+  requestTimeoutMs?: number;
+  /** Where the Resend API lives. Defaults to `https://api.resend.com`; the tests point it at a local stand-in. */
+  baseUrl?: string;
+}
+
+interface Settings {
+  apiKey: string;
+  defaultSender: EmailAddress | undefined;
+  whitelist: RegExp[];
+  requestTimeoutMs: number;
+  baseUrl: string;
+}
+
+let settings: Settings | undefined;
+
+export function configure(config: ResendConfig): void {
+  if (!config.apiKey) {
+    throw new Error("[resend] Missing required config: apiKey");
+  }
+  const requestTimeoutMs =
+    config.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1) {
+    throw new Error(
+      "[resend] Invalid config: requestTimeoutMs must be a positive integer",
+    );
+  }
+  const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;
+  if (!URL.canParse(baseUrl)) {
+    throw new Error("[resend] Invalid config: baseUrl must be a URL");
+  }
+  settings = {
+    apiKey: config.apiKey,
+    defaultSender: config.defaultSender,
+    whitelist: (config.emailWhitelist ?? []).map((entry) => new RegExp(entry)),
+    requestTimeoutMs,
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+  };
+}
+
+export function getSettings(): Settings {
+  if (!settings) {
+    throw new Error("[resend] The module is not constructed");
+  }
+  return settings;
+}
