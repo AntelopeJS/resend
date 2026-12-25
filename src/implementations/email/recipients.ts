@@ -2,10 +2,19 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import type { EmailAddress } from "@antelopejs/interface-email";
 
 import { getSettings } from "./config";
+import { Refusal } from "./refusal";
 
 type Addresses = EmailAddress | EmailAddress[] | undefined;
 
 const NEEDS_QUOTES = /[()<>[\]:;@\\,."]/;
+
+const LINE_BREAK = /[\r\n]/;
+
+/** Characters no single address holds, which would let one string carry several. */
+const ADDRESS_BREAKERS = /[\s,;<>"]/;
+
+/** The `Name <address>` form Resend takes. A name with a separator in it must be quoted, or it reads as another address. */
+const NAMED_ADDRESS = /^(?:"(?:[^"\\]|\\.)*" *|[^"<>,;]*)<([^<>]*)>$/;
 
 function toList(addresses: Addresses): EmailAddress[] {
   if (!addresses) {
@@ -22,9 +31,29 @@ function emailOf(address: EmailAddress): string {
   return isBareAddress(address) ? address : address.email;
 }
 
-export function formatAddress(address: EmailAddress): string {
+function checkAddress(email: string, address: string, field: string): void {
+  if (LINE_BREAK.test(email) || ADDRESS_BREAKERS.test(address)) {
+    throw new Refusal(
+      "INVALID_ADDRESS",
+      `${JSON.stringify(email)} is not a single email address. Pass a display name as { email, name } and several addresses as an array`,
+      field,
+    );
+  }
+}
+
+export function formatAddress(address: EmailAddress, field: string): string {
   if (isBareAddress(address) || !address.name) {
-    return emailOf(address);
+    const email = emailOf(address);
+    checkAddress(email, NAMED_ADDRESS.exec(email)?.[1] ?? email, field);
+    return email;
+  }
+  checkAddress(address.email, address.email, field);
+  if (LINE_BREAK.test(address.name)) {
+    throw new Refusal(
+      "INVALID_ADDRESS",
+      `The display name of "${address.email}" holds a line break`,
+      field,
+    );
   }
   const name = NEEDS_QUOTES.test(address.name)
     ? `"${address.name.replace(/[\\"]/g, "\\$&")}"`
@@ -32,9 +61,14 @@ export function formatAddress(address: EmailAddress): string {
   return `${name} <${address.email}>`;
 }
 
-export function formatAddresses(addresses: Addresses): string[] | undefined {
+export function formatAddresses(
+  addresses: Addresses,
+  field: string,
+): string[] | undefined {
   const list = toList(addresses);
-  return list.length > 0 ? list.map(formatAddress) : undefined;
+  return list.length > 0
+    ? list.map((address) => formatAddress(address, field))
+    : undefined;
 }
 
 export function getFirstRecipient(to: Addresses): string {
@@ -64,13 +98,16 @@ export function resolveRecipients(params: {
   bcc?: Addresses;
 }): Recipients {
   const isOpen = getSettings().whitelist.length === 0;
-  const allowed = (addresses: Addresses): string[] | undefined =>
-    formatAddresses(isOpen ? addresses : toList(addresses).filter(isAllowed));
-  const to = allowed(params.to);
+  const allowed = (field: "bcc" | "cc" | "to"): string[] | undefined =>
+    formatAddresses(
+      isOpen ? params[field] : toList(params[field]).filter(isAllowed),
+      field,
+    );
+  const to = allowed("to");
   return {
     to,
-    cc: allowed(params.cc),
-    bcc: allowed(params.bcc),
+    cc: allowed("cc"),
+    bcc: allowed("bcc"),
     isFiltered: !to && toList(params.to).length > 0,
   };
 }
