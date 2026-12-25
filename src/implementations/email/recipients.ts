@@ -31,8 +31,17 @@ function emailOf(address: EmailAddress): string {
   return isBareAddress(address) ? address : address.email;
 }
 
-function checkAddress(email: string, address: string, field: string): void {
-  if (LINE_BREAK.test(email) || ADDRESS_BREAKERS.test(address)) {
+/** The address alone, without the name a string can carry. */
+function addressOf(address: EmailAddress): string {
+  const email = emailOf(address);
+  return !isBareAddress(address) && address.name
+    ? email
+    : (NAMED_ADDRESS.exec(email)?.[1] ?? email);
+}
+
+function checkAddress(address: EmailAddress, field: string): void {
+  const email = emailOf(address);
+  if (LINE_BREAK.test(email) || ADDRESS_BREAKERS.test(addressOf(address))) {
     throw new Refusal(
       "INVALID_ADDRESS",
       `${JSON.stringify(email)} is not a single email address. Pass a display name as { email, name } and several addresses as an array`,
@@ -42,12 +51,10 @@ function checkAddress(email: string, address: string, field: string): void {
 }
 
 export function formatAddress(address: EmailAddress, field: string): string {
+  checkAddress(address, field);
   if (isBareAddress(address) || !address.name) {
-    const email = emailOf(address);
-    checkAddress(email, NAMED_ADDRESS.exec(email)?.[1] ?? email, field);
-    return email;
+    return emailOf(address);
   }
-  checkAddress(address.email, address.email, field);
   if (LINE_BREAK.test(address.name)) {
     throw new Refusal(
       "INVALID_ADDRESS",
@@ -77,7 +84,7 @@ export function getFirstRecipient(to: Addresses): string {
 }
 
 function isAllowed(address: EmailAddress): boolean {
-  const email = emailOf(address);
+  const email = addressOf(address);
   const allowed = getSettings().whitelist.some((entry) => entry.test(email));
   if (!allowed) {
     Logging.Warn(`[resend] Recipient "${email}" filtered by whitelist`);

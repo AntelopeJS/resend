@@ -391,6 +391,22 @@ describe("Send and the module's config", () => {
     ]);
   });
 
+  it("tests the whitelist on the address of an entry, not on its name", async () => {
+    reconfigure({ emailWhitelist: ["^delivered\\+ok@resend\\.dev"] });
+    const named = `Ann <${inbox("ok")}>`;
+
+    const misnamed = await Send({
+      ...MESSAGE,
+      to: `${inbox("ok")} <${inbox("no")}>`,
+    });
+    const requests = standIn().requests.length;
+    await Send({ ...MESSAGE, to: named });
+
+    assert.deepEqual([misnamed.success, misnamed.messageId], [true, undefined]);
+    assert.equal(requests, 0);
+    assert.deepEqual(standIn().emails[0]?.to, [named]);
+  });
+
   it("skips a message whose recipients are all filtered, without an ID", async () => {
     reconfigure({ emailWhitelist: ["@acme\\.dev$"] });
 
