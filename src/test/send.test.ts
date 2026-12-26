@@ -7,6 +7,7 @@ import {
   type EmailParams,
   GetCapabilities,
   Send,
+  SendBatch,
 } from "@antelopejs/interface-email";
 
 import { SENDER, inbox } from "./support/target";
@@ -288,6 +289,75 @@ describe("Send refuses what Resend cannot honour", () => {
   }
 });
 
+describe("Send checks each address", () => {
+  useStandIn();
+
+  const refused: [string, Partial<EmailParams>, string][] = [
+    [
+      "a line break in a display name",
+      { to: { email: inbox("a"), name: "Ann\r\nBcc: b@resend.dev" } },
+      "to",
+    ],
+    [
+      "a line break in the name of a sender given as a string",
+      { from: `Ann\nB <${SENDER}>` },
+      "from",
+    ],
+    [
+      "two addresses in one string",
+      { cc: `${inbox("a")}, ${inbox("b")}` },
+      "cc",
+    ],
+    [
+      "two named addresses in one string",
+      { bcc: `Ann <${inbox("a")}>, Bob <${inbox("b")}>` },
+      "bcc",
+    ],
+    [
+      "two addresses in the email of an object",
+      { replyTo: [{ email: `${inbox("a")};${inbox("b")}` }] },
+      "replyTo",
+    ],
+    [
+      "an address that closes its own brackets",
+      { to: { email: `${inbox("a")}>, <${inbox("b")}`, name: "Ann" } },
+      "to",
+    ],
+  ];
+  for (const [name, params, field] of refused) {
+    it(`refuses ${name}, before any request`, async () => {
+      const result = await Send({ ...MESSAGE, ...params });
+
+      assert.equal(result.error?.code, "INVALID_ADDRESS");
+      assert.equal(result.error.field, field);
+      assert.equal(result.error.retryable, false);
+      assert.equal(standIn().requests.length, 0);
+    });
+  }
+
+  it("takes a string in the form Name <address>, as Resend does", async () => {
+    const to = [
+      `Ann Lee <${inbox("a")}>`,
+      `"Lee, Ann; \\"Al\\"" <${inbox("b")}>`,
+    ];
+
+    const result = await Send({ ...MESSAGE, from: `Acme <${SENDER}>`, to });
+
+    assert.equal(result.success, true, result.error?.message);
+    assert.deepEqual(standIn().emails[0]?.to, to);
+  });
+
+  it("refuses the message at fault in a batch, and sends the others", async () => {
+    const { responses } = await SendBatch({
+      messages: [{ ...MESSAGE, to: `${inbox("a")},${inbox("b")}` }, MESSAGE],
+    });
+
+    assert.equal(responses[0]?.error?.code, "INVALID_ADDRESS");
+    assert.equal(responses[1]?.success, true);
+    assert.equal(standIn().emails.length, 1);
+  });
+});
+
 describe("Send and the module's config", () => {
   useStandIn();
 
@@ -319,6 +389,22 @@ describe("Send and the module's config", () => {
         text: "Your account is ready.",
       },
     ]);
+  });
+
+  it("tests the whitelist on the address of an entry, not on its name", async () => {
+    reconfigure({ emailWhitelist: ["^delivered\\+ok@resend\\.dev"] });
+    const named = `Ann <${inbox("ok")}>`;
+
+    const misnamed = await Send({
+      ...MESSAGE,
+      to: `${inbox("ok")} <${inbox("no")}>`,
+    });
+    const requests = standIn().requests.length;
+    await Send({ ...MESSAGE, to: named });
+
+    assert.deepEqual([misnamed.success, misnamed.messageId], [true, undefined]);
+    assert.equal(requests, 0);
+    assert.deepEqual(standIn().emails[0]?.to, [named]);
   });
 
   it("skips a message whose recipients are all filtered, without an ID", async () => {

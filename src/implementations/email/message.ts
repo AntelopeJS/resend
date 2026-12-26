@@ -52,7 +52,7 @@ type Envelope = Omit<EmailParams, "html" | "subject" | "text"> & {
 
 function resolveSender(from: EmailParams["from"]): string | undefined {
   const sender = from ?? getSettings().defaultSender;
-  return sender && formatAddress(sender);
+  return sender && formatAddress(sender, "from");
 }
 
 function buildEnvelope(params: Envelope, recipients: Recipients): ResendEmail {
@@ -62,7 +62,7 @@ function buildEnvelope(params: Envelope, recipients: Recipients): ResendEmail {
     to: recipients.to,
     cc: recipients.cc,
     bcc: recipients.bcc,
-    reply_to: formatAddresses(params.replyTo),
+    reply_to: formatAddresses(params.replyTo, "replyTo"),
     subject: params.subject,
     headers: readHeaders(params),
     tags: readTags(params),
