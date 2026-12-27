@@ -38,4 +38,4 @@ AntelopeJS repositories normally squash pull requests, so the pull request title
 
 ## Releases
 
-Maintainers publish from GitHub Actions. Stable releases (`latest`) come from the default branch and prereleases (`next`) come from a branch named `next`. See the organization-wide [release channels](https://github.com/AntelopeJS/.github/blob/main/CONTRIBUTING.md#release-channels) guide for the full workflow.
+Maintainers publish from GitHub Actions. The release train publishes stable releases (`latest`) from the default branch. A dispatch of `release.yml` with `preview: true` publishes previews (`next`) from the default branch or a `work/*` branch. See the organization-wide [release channels](https://github.com/AntelopeJS/.github/blob/main/CONTRIBUTING.md#release-channels) guide for the full workflow.
