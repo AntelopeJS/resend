@@ -465,6 +465,7 @@ describe("Send and the module's config", () => {
   const invalidConfigs = [
     { apiKey: "" },
     { requestTimeoutMs: 0 },
+    { requestTimeoutMs: 2 ** 31 },
     { baseUrl: "resend" },
     { emailWhitelist: ["("] },
   ];
