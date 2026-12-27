@@ -28,19 +28,28 @@ async function readAttachedFile(attachment: {
   }
 }
 
+interface Source {
+  content?: Buffer | string;
+  encoding?: "base64";
+  path?: string;
+  url?: string;
+}
+
 async function loadSource(
   attachment: Attachment,
 ): Promise<Pick<ResendAttachment, "content" | "path">> {
-  if ("url" in attachment) {
-    return { path: attachment.url };
+  const { content, encoding, path, url }: Source = attachment;
+  if (url !== undefined) {
+    return { path: url };
   }
-  if ("path" in attachment) {
-    return { content: await readAttachedFile(attachment) };
+  if (path !== undefined) {
+    const { filename } = attachment;
+    return { content: await readAttachedFile({ filename, path }) };
   }
-  if ("encoding" in attachment) {
-    return { content: attachment.content };
+  if (encoding !== undefined) {
+    return { content: content?.toString() };
   }
-  return { content: Buffer.from(attachment.content).toString("base64") };
+  return { content: content && Buffer.from(content).toString("base64") };
 }
 
 export function checkAttachments(attachments: Attachment[]): void {
