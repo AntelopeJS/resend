@@ -1,5 +1,7 @@
 import type { EmailAddress } from "@antelopejs/interface-email";
 
+const API_KEY = /^[\x21-\x7e]+$/;
+
 const DEFAULT_BASE_URL = "https://api.resend.com";
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
@@ -30,6 +32,12 @@ export function configure(config: ResendConfig): void {
   if (!config.apiKey) {
     throw new Error("[resend] Missing required config: apiKey");
   }
+  const apiKey = config.apiKey.trim();
+  if (!API_KEY.test(apiKey)) {
+    throw new Error(
+      "[resend] Invalid config: apiKey must hold printable ASCII characters only, without a space or a line break",
+    );
+  }
   const requestTimeoutMs =
     config.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1) {
@@ -42,7 +50,7 @@ export function configure(config: ResendConfig): void {
     throw new Error("[resend] Invalid config: baseUrl must be a URL");
   }
   settings = {
-    apiKey: config.apiKey,
+    apiKey,
     defaultSender: config.defaultSender,
     whitelist: (config.emailWhitelist ?? []).map((entry) => new RegExp(entry)),
     requestTimeoutMs,
