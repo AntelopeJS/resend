@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type {
+  BatchEmailMessage,
   BatchEmailParams,
   BatchEmailResponse,
+  EmailParams,
   EmailResponse,
 } from "@antelopejs/interface-email";
 
@@ -159,6 +161,16 @@ async function execute(
   }
 }
 
+function withDefaults(
+  message: BatchEmailMessage,
+  defaults: Partial<EmailParams>,
+): BatchEmailMessage {
+  const given = Object.entries(message).filter(
+    ([, value]) => value !== undefined,
+  );
+  return { ...message, ...defaults, ...Object.fromEntries(given) };
+}
+
 function batchKey(defaults: BatchEmailParams["defaults"]): RetryKey {
   const callersKey = readIdempotencyKey(defaults?.providerOptions);
   return {
@@ -206,7 +218,7 @@ async function sendAll(params: BatchEmailParams): Promise<EmailResponse[]> {
   const entries: Entry[] = [];
   messages.forEach((message, index) => {
     try {
-      const prepared = prepareEmail({ ...shared, ...message });
+      const prepared = prepareEmail(withDefaults(message, shared));
       if (prepared.isFiltered) {
         results.set(index, filtered());
       } else {
