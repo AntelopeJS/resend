@@ -11,6 +11,7 @@ import {
 } from "@antelopejs/interface-email";
 
 import { SENDER, inbox } from "./support/target";
+import { STAND_IN_API_KEY } from "./stand-in/server";
 import { reconfigure, standIn, useResend, useStandIn } from "./support/suite";
 
 const MESSAGE: EmailParams = {
@@ -456,6 +457,21 @@ describe("Send and the module's config", () => {
     assert.equal(standIn().requests.length, 0);
   });
 
+  it("takes an API key that a secret file ends with a line break", async () => {
+    reconfigure({ apiKey: `${STAND_IN_API_KEY}\n` });
+
+    const result = await Send(MESSAGE);
+
+    assert.equal(result.success, true, result.error?.message);
+  });
+
+  it("does not repeat an API key it refuses", () => {
+    assert.throws(
+      () => reconfigure({ apiKey: "re_two\nlines" }),
+      ({ message }: Error) => !message.includes("re_two"),
+    );
+  });
+
   it("leaves an empty recipient list for Resend to refuse", async () => {
     const result = await Send({ ...MESSAGE, to: [] });
 
@@ -464,6 +480,9 @@ describe("Send and the module's config", () => {
 
   const invalidConfigs = [
     { apiKey: "" },
+    { apiKey: "  " },
+    { apiKey: "re_two\nlines" },
+    { apiKey: "re_cl€" },
     { requestTimeoutMs: 0 },
     { requestTimeoutMs: 2 ** 31 },
     { baseUrl: "resend" },
