@@ -6,6 +6,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 /** The longest delay a Node.js timer holds. A longer one fires after 1 ms. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
+const HTTP = /^https?:$/;
+
 export interface ResendConfig {
   /** Resend API key (`re_…`). A key restricted to sending is enough. */
   apiKey: string;
@@ -45,8 +47,10 @@ export function configure(config: ResendConfig): void {
     );
   }
   const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;
-  if (!URL.canParse(baseUrl)) {
-    throw new Error("[resend] Invalid config: baseUrl must be a URL");
+  if (!URL.canParse(baseUrl) || !HTTP.test(new URL(baseUrl).protocol)) {
+    throw new Error(
+      "[resend] Invalid config: baseUrl must be an http or https URL",
+    );
   }
   settings = {
     apiKey: config.apiKey,

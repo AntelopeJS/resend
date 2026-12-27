@@ -467,6 +467,7 @@ describe("Send and the module's config", () => {
     { requestTimeoutMs: 0 },
     { requestTimeoutMs: 2 ** 31 },
     { baseUrl: "resend" },
+    { baseUrl: "localhost:3000" },
     { emailWhitelist: ["("] },
   ];
   for (const config of invalidConfigs) {
