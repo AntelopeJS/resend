@@ -61,6 +61,17 @@ describe("SendTemplate on the wire", () => {
     });
   }
 
+  it("renders an inline template that holds its id as undefined", async () => {
+    const result = await SendTemplate({
+      ...TO,
+      subject: "Hello",
+      template: { id: undefined, content: "Hello", type: "text" },
+    });
+
+    assert.equal(result.success, true, result.error?.message);
+    assert.equal(standIn().emails[0]?.text, "Hello");
+  });
+
   it("leaves the sender and the subject to a hosted template that has them", async () => {
     reconfigure({ defaultSender: undefined });
 

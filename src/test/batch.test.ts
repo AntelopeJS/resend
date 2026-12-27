@@ -103,21 +103,6 @@ describe("SendBatch requests", () => {
     assert.deepEqual(paths().toSorted(), ["/emails", "/emails/batch"]);
   });
 
-  it("applies the defaults under each message", async () => {
-    await SendBatch({
-      defaults: { from: "shop@resend.dev", tags: ["news"], subject: "Default" },
-      messages: [message(0), message(1, { from: SENDER, tags: ["own"] })],
-    });
-
-    assert.deepEqual(
-      standIn().emails.map(({ from, subject, tags }) => [from, subject, tags]),
-      [
-        ["shop@resend.dev", "Message 0", [{ name: "news", value: "true" }]],
-        [SENDER, "Message 1", [{ name: "own", value: "true" }]],
-      ],
-    );
-  });
-
   it("reports only the scheduled messages of a batch as scheduled", async () => {
     const sendAt = new Date(Date.now() + 60_000);
 
@@ -174,6 +159,30 @@ describe("SendBatch requests", () => {
     assert.equal(failed[0].error?.code, "daily_quota_exceeded");
   });
 
+  it("reports the messages it sent when another request cannot be built", async () => {
+    const unserializable = Object.assign("Hello", {
+      toJSON(): never {
+        throw new Error("unserializable text");
+      },
+    });
+
+    const { responses } = await SendBatch({
+      messages: [
+        message(0, { attachments: [FILE] }),
+        message(1, { text: unserializable }),
+      ],
+    });
+
+    assert.deepEqual(
+      responses.map(({ success, error }) => [success, error?.code]),
+      [
+        [true, undefined],
+        [false, "SEND_FAILED"],
+      ],
+    );
+    assert.equal(standIn().emails.length, 1);
+  });
+
   it("reports every message as unknown when the answer holds too few IDs", async () => {
     standIn().outage = {
       createsEmails: true,
@@ -188,6 +197,37 @@ describe("SendBatch requests", () => {
         ["unknown", undefined],
         ["unknown", undefined],
       ],
+    );
+  });
+});
+
+describe("SendBatch defaults", () => {
+  useStandIn();
+
+  it("applies the defaults under each message", async () => {
+    await SendBatch({
+      defaults: { from: "shop@resend.dev", tags: ["news"], subject: "Default" },
+      messages: [message(0), message(1, { from: SENDER, tags: ["own"] })],
+    });
+
+    assert.deepEqual(
+      standIn().emails.map(({ from, subject, tags }) => [from, subject, tags]),
+      [
+        ["shop@resend.dev", "Message 0", [{ name: "news", value: "true" }]],
+        [SENDER, "Message 1", [{ name: "own", value: "true" }]],
+      ],
+    );
+  });
+
+  it("keeps a default where a message holds the field as undefined", async () => {
+    await SendBatch({
+      defaults: { from: "shop@resend.dev", tags: ["news"] },
+      messages: [message(0, { from: undefined, tags: undefined })],
+    });
+
+    assert.deepEqual(
+      standIn().emails.map(({ from, tags }) => [from, tags]),
+      [["shop@resend.dev", [{ name: "news", value: "true" }]]],
     );
   });
 });

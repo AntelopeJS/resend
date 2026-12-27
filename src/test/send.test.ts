@@ -86,14 +86,14 @@ describe("Send", () => {
   });
 });
 
+const sentBody = async (params: Partial<EmailParams>) => {
+  const result = await Send({ ...MESSAGE, ...params });
+  assert.equal(result.success, true, result.error?.message);
+  return standIn().requests[0]?.body;
+};
+
 describe("Send on the wire", () => {
   useStandIn();
-
-  const sentBody = async (params: Partial<EmailParams>) => {
-    const result = await Send({ ...MESSAGE, ...params });
-    assert.equal(result.success, true, result.error?.message);
-    return standIn().requests[0]?.body;
-  };
 
   it("maps every field Resend has", async () => {
     const body = await sentBody({
@@ -144,6 +144,50 @@ describe("Send on the wire", () => {
     });
   });
 
+  it("takes a leap day whose UTC date is the next one", async () => {
+    await sentBody({ schedule: { sendAt: "2024-02-29T23:30:00-05:00" } });
+
+    assert.equal(standIn().emails[0]?.scheduled_at, "2024-03-01T04:30:00.000Z");
+  });
+
+  it("sends a caller's idempotency key as it is, and a new one for each message without", async () => {
+    await Send({ ...MESSAGE, providerOptions: { idempotencyKey: "order/42" } });
+    await Send(MESSAGE);
+    await Send(MESSAGE);
+
+    const keys = standIn().requests.map(
+      ({ headers }) => headers["idempotency-key"],
+    );
+    assert.equal(keys[0], "order/42");
+    assert.equal(new Set(keys).size, 3);
+    assert.equal(standIn().emails.length, 3);
+  });
+
+  it("reports a key reused for another message, and sends nothing", async () => {
+    const providerOptions = { idempotencyKey: "order/42" };
+    await Send({ ...MESSAGE, providerOptions });
+
+    const result = await Send({
+      ...MESSAGE,
+      subject: "Other",
+      providerOptions,
+    });
+
+    assert.equal(result.error?.code, "invalid_idempotent_request");
+    assert.equal(result.error.retryable, false);
+    assert.equal(standIn().emails.length, 1);
+  });
+
+  it("sends a message that asks for tracking, which the domain decides", async () => {
+    const body = await sentBody({ tracking: { opens: true, clicks: true } });
+
+    assert.equal(JSON.stringify(body).includes("track"), false);
+  });
+});
+
+describe("Send attachments on the wire", () => {
+  useStandIn();
+
   it("encodes each kind of attachment, and names an inline image by its content ID", async () => {
     const folder = await mkdtemp(join(tmpdir(), "resend-"));
     const path = join(folder, "bytes.bin");
@@ -184,38 +228,28 @@ describe("Send on the wire", () => {
     });
   });
 
-  it("sends a caller's idempotency key as it is, and a new one for each message without", async () => {
-    await Send({ ...MESSAGE, providerOptions: { idempotencyKey: "order/42" } });
-    await Send(MESSAGE);
-    await Send(MESSAGE);
+  it("reads an attachment from the source it holds, not from one left undefined", async () => {
+    const content = Buffer.from("a");
 
-    const keys = standIn().requests.map(
-      ({ headers }) => headers["idempotency-key"],
-    );
-    assert.equal(keys[0], "order/42");
-    assert.equal(new Set(keys).size, 3);
-    assert.equal(standIn().emails.length, 3);
-  });
-
-  it("reports a key reused for another message, and sends nothing", async () => {
-    const providerOptions = { idempotencyKey: "order/42" };
-    await Send({ ...MESSAGE, providerOptions });
-
-    const result = await Send({
-      ...MESSAGE,
-      subject: "Other",
-      providerOptions,
+    const body = await sentBody({
+      attachments: [
+        { filename: "encoding.txt", content, encoding: undefined },
+        { filename: "url.txt", content, url: undefined },
+        { filename: "path.txt", content, path: undefined },
+      ],
     });
 
-    assert.equal(result.error?.code, "invalid_idempotent_request");
-    assert.equal(result.error.retryable, false);
-    assert.equal(standIn().emails.length, 1);
-  });
-
-  it("sends a message that asks for tracking, which the domain decides", async () => {
-    const body = await sentBody({ tracking: { opens: true, clicks: true } });
-
-    assert.equal(JSON.stringify(body).includes("track"), false);
+    assert.deepEqual(body, {
+      from: FROM,
+      to: [inbox("send")],
+      subject: "Welcome",
+      text: "Your account is ready.",
+      attachments: [
+        { filename: "encoding.txt", content: "YQ==" },
+        { filename: "url.txt", content: "YQ==" },
+        { filename: "path.txt", content: "YQ==" },
+      ],
+    });
   });
 });
 
@@ -268,6 +302,11 @@ describe("Send refuses what Resend cannot honour", () => {
     [
       "a send time in words",
       { schedule: { sendAt: "in 1 hour" } },
+      "schedule.sendAt",
+    ],
+    [
+      "a day the calendar does not have",
+      { schedule: { sendAt: "2027-02-29T08:45:00Z" } },
       "schedule.sendAt",
     ],
     [
@@ -426,7 +465,9 @@ describe("Send and the module's config", () => {
   const invalidConfigs = [
     { apiKey: "" },
     { requestTimeoutMs: 0 },
+    { requestTimeoutMs: 2 ** 31 },
     { baseUrl: "resend" },
+    { baseUrl: "localhost:3000" },
     { emailWhitelist: ["("] },
   ];
   for (const config of invalidConfigs) {

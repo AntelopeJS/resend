@@ -5,6 +5,7 @@ import type {
   EmailParams,
   EmailResponse,
   ProviderCapabilities,
+  ProviderTemplate,
   TemplateEmailParams,
 } from "@antelopejs/interface-email";
 
@@ -36,6 +37,12 @@ const CAPABILITIES: ProviderCapabilities = {
   },
 };
 
+function isHosted(
+  template: TemplateEmailParams["template"],
+): template is ProviderTemplate {
+  return "id" in template && template.id !== undefined;
+}
+
 function prepareTemplate(params: TemplateEmailParams): PreparedEmail {
   const { template, variables = {}, recipientVariables } = params;
   if (recipientVariables && Object.keys(recipientVariables).length > 0) {
@@ -44,7 +51,7 @@ function prepareTemplate(params: TemplateEmailParams): PreparedEmail {
       "One Resend email has one set of variables. Send one template per recipient instead",
     );
   }
-  if ("id" in template) {
+  if (isHosted(template)) {
     return prepareHostedTemplate(params, template);
   }
   const content = renderInlineTemplate(template.content, variables);

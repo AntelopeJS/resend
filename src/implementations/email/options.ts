@@ -13,6 +13,8 @@ import { Refusal } from "./refusal";
 const ISO_INSTANT =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
+const DAY_LENGTH = "2027-04-05".length;
+
 const HEADER_SAFE = /^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/;
 
 const LABEL_VALUE = "true";
@@ -28,6 +30,16 @@ export interface ResendTag {
   value: string;
 }
 
+/** `Date` moves a day past the end of its month into the next one, so the day must come back unchanged. */
+function isCalendarDay(day: string): boolean {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+}
+
+function isIsoInstant(text: string): boolean {
+  return ISO_INSTANT.test(text) && isCalendarDay(text.slice(0, DAY_LENGTH));
+}
+
 export function readSchedule(
   schedule: ScheduleOptions | undefined,
 ): string | undefined {
@@ -36,7 +48,7 @@ export function readSchedule(
     return undefined;
   }
   const date =
-    sendAt instanceof Date || ISO_INSTANT.test(sendAt)
+    sendAt instanceof Date || isIsoInstant(sendAt)
       ? new Date(sendAt)
       : undefined;
   if (!date || Number.isNaN(date.getTime())) {

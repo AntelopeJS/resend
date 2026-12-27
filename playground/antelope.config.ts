@@ -23,7 +23,7 @@ export default defineConfig({
       source: {
         type: "local",
         path: ".",
-        installCommand: ["pnpm install", "npx tsc"],
+        installCommand: "npx tsc",
       },
     },
   },

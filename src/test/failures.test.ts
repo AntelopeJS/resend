@@ -144,6 +144,15 @@ describe("An unknown outcome", () => {
     assert.ok(result.error.message.includes(String(keys[0])));
   });
 
+  it("quotes Resend's sentence without a second full stop", async () => {
+    reconfigure({ requestTimeoutMs: SHORT_MS });
+    standIn().outage = { createsEmails: true, then: ANSWERS.serverError };
+
+    const result = await Send(MESSAGE);
+
+    assert.match(result.error?.message ?? "", /occurred\. Resend may/);
+  });
+
   it("is retryable when the caller's own key makes the same call safe", async () => {
     reconfigure({ requestTimeoutMs: SHORT_MS });
     standIn().faults.push({ createsEmails: true, then: "hang" });

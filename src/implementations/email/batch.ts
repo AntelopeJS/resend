@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type {
+  BatchEmailMessage,
   BatchEmailParams,
   BatchEmailResponse,
+  EmailParams,
   EmailResponse,
 } from "@antelopejs/interface-email";
 
@@ -144,10 +146,10 @@ async function execute(
 ): Promise<EmailResponse[]> {
   const [{ index, prepared }] = entries;
   const requestKey = `${context.key.value}/${index}`;
-  if (isBatch) {
-    return sendBatch(entries, requestKey, context);
-  }
   try {
+    if (isBatch) {
+      return await sendBatch(entries, requestKey, context);
+    }
     const { idempotencyKey } = prepared;
     return [
       idempotencyKey === undefined
@@ -155,8 +157,18 @@ async function execute(
         : await sendOne(prepared, idempotencyKey, messageKey(idempotencyKey)),
     ];
   } catch (error) {
-    return [failed(toEmailError(error))];
+    return entries.map(() => failed(toEmailError(error)));
   }
+}
+
+function withDefaults(
+  message: BatchEmailMessage,
+  defaults: Partial<EmailParams>,
+): BatchEmailMessage {
+  const given = Object.entries(message).filter(
+    ([, value]) => value !== undefined,
+  );
+  return { ...message, ...defaults, ...Object.fromEntries(given) };
 }
 
 function batchKey(defaults: BatchEmailParams["defaults"]): RetryKey {
@@ -206,7 +218,7 @@ async function sendAll(params: BatchEmailParams): Promise<EmailResponse[]> {
   const entries: Entry[] = [];
   messages.forEach((message, index) => {
     try {
-      const prepared = prepareEmail({ ...shared, ...message });
+      const prepared = prepareEmail(withDefaults(message, shared));
       if (prepared.isFiltered) {
         results.set(index, filtered());
       } else {
