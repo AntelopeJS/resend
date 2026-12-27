@@ -144,6 +144,12 @@ describe("Send on the wire", () => {
     });
   });
 
+  it("takes a leap day whose UTC date is the next one", async () => {
+    await sentBody({ schedule: { sendAt: "2024-02-29T23:30:00-05:00" } });
+
+    assert.equal(standIn().emails[0]?.scheduled_at, "2024-03-01T04:30:00.000Z");
+  });
+
   it("sends a caller's idempotency key as it is, and a new one for each message without", async () => {
     await Send({ ...MESSAGE, providerOptions: { idempotencyKey: "order/42" } });
     await Send(MESSAGE);
@@ -296,6 +302,11 @@ describe("Send refuses what Resend cannot honour", () => {
     [
       "a send time in words",
       { schedule: { sendAt: "in 1 hour" } },
+      "schedule.sendAt",
+    ],
+    [
+      "a day the calendar does not have",
+      { schedule: { sendAt: "2027-02-29T08:45:00Z" } },
       "schedule.sendAt",
     ],
     [
