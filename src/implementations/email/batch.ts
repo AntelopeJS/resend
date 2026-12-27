@@ -146,10 +146,10 @@ async function execute(
 ): Promise<EmailResponse[]> {
   const [{ index, prepared }] = entries;
   const requestKey = `${context.key.value}/${index}`;
-  if (isBatch) {
-    return sendBatch(entries, requestKey, context);
-  }
   try {
+    if (isBatch) {
+      return await sendBatch(entries, requestKey, context);
+    }
     const { idempotencyKey } = prepared;
     return [
       idempotencyKey === undefined
@@ -157,7 +157,7 @@ async function execute(
         : await sendOne(prepared, idempotencyKey, messageKey(idempotencyKey)),
     ];
   } catch (error) {
-    return [failed(toEmailError(error))];
+    return entries.map(() => failed(toEmailError(error)));
   }
 }
 

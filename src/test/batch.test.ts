@@ -159,6 +159,30 @@ describe("SendBatch requests", () => {
     assert.equal(failed[0].error?.code, "daily_quota_exceeded");
   });
 
+  it("reports the messages it sent when another request cannot be built", async () => {
+    const unserializable = Object.assign("Hello", {
+      toJSON(): never {
+        throw new Error("unserializable text");
+      },
+    });
+
+    const { responses } = await SendBatch({
+      messages: [
+        message(0, { attachments: [FILE] }),
+        message(1, { text: unserializable }),
+      ],
+    });
+
+    assert.deepEqual(
+      responses.map(({ success, error }) => [success, error?.code]),
+      [
+        [true, undefined],
+        [false, "SEND_FAILED"],
+      ],
+    );
+    assert.equal(standIn().emails.length, 1);
+  });
+
   it("reports every message as unknown when the answer holds too few IDs", async () => {
     standIn().outage = {
       createsEmails: true,
