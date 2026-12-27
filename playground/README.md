@@ -18,7 +18,7 @@ Then run the project in watch mode from the repository root:
 pnpm dev
 ```
 
-`pnpm dev` runs `dotenv -- ajs project dev -w -p playground`. On start, the `playground` module calls `Send` with an HTML and a text body, and logs the message ID or the error. Without a required variable, it logs an error and sends nothing.
+`pnpm dev` runs `dotenv -- ajs project dev -w -p playground`. On start, the `playground` module calls `Send` with an HTML and a text body, and logs the message ID or the error. Without `RESEND_FROM`, it logs an error and sends nothing. Without `RESEND_API_KEY`, the `resend` module refuses to start and the project stops.
 
 ## Compatibility
 
