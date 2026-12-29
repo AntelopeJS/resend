@@ -2,11 +2,6 @@ import { defineConfig } from "@antelopejs/interface-core/config";
 
 export default defineConfig({
   name: "resend-playground",
-  logging: {
-    channelFilter: {
-      "*": "INFO",
-    },
-  },
   modules: {
     resend: {
       source: {

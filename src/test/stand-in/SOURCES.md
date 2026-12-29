@@ -6,17 +6,15 @@ Every behaviour the stand-in models, and what it rests on. Resend's documentatio
 
 ## Requests
 
-| Behaviour                                                                                                                     | Basis                                                                                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| A request without a `User-Agent` is refused with 403                                                                          | doc `api-reference/introduction` ("User-Agent")                                                                                    |
-| …with the text `error code: 1010`, which is not JSON                                                                          | doc `dashboard/emails/custom-headers` ("a 403 error with error code 1010"); the exact text is assumed                              |
-| An error is JSON with `statusCode`, `name` and `message`                                                                      | `resend` 6.50.1, `src/interfaces.ts` (`ErrorResponse`); the names and messages of `answers.ts` are from doc `api-reference/errors` |
-| No `Authorization`: 401 `missing_api_key`. An unknown key on a sending endpoint: 401 `validation_error`, "API key is invalid" | doc `api-reference/errors`                                                                                                         |
-| 10 requests per second, in a one-second window, without a burst allowance. The next one is 429 `rate_limit_exceeded`          | doc `knowledge-base/account-quotas-and-limits` ("Rate Limits"), doc `api-reference/rate-limit`                                     |
-| …with `ratelimit-limit`, `ratelimit-remaining`, `ratelimit-reset` and `retry-after`, in seconds                               | doc `api-reference/rate-limit`                                                                                                     |
-| …where a refused request counts in its window                                                                                 | assumed                                                                                                                            |
-| An unknown path: 404 `not_found`. Another method than `POST`: 405 `method_not_allowed`                                        | doc `api-reference/errors`                                                                                                         |
-| The checks run in this order: `User-Agent`, key, rate, path, idempotency key, email                                           | assumed                                                                                                                            |
+| Behaviour                                                                                                            | Basis                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| An error is JSON with `statusCode`, `name` and `message`                                                             | `resend` 6.50.1, `src/interfaces.ts` (`ErrorResponse`); the names and messages of `answers.ts` are from doc `api-reference/errors` |
+| An unknown key on a sending endpoint: 401 `validation_error`, "API key is invalid"                                   | doc `api-reference/errors`                                                                                                         |
+| 10 requests per second, in a one-second window, without a burst allowance. The next one is 429 `rate_limit_exceeded` | doc `knowledge-base/account-quotas-and-limits` ("Rate Limits"), doc `api-reference/rate-limit`                                     |
+| …with `retry-after`, in seconds                                                                                      | doc `api-reference/rate-limit`                                                                                                     |
+| …where a refused request counts in its window                                                                        | assumed                                                                                                                            |
+| Another method than `POST`: 405 `method_not_allowed`                                                                 | doc `api-reference/errors`                                                                                                         |
+| The checks run in this order: key, rate, method, idempotency key, email                                              | assumed                                                                                                                            |
 
 ## Idempotency
 
@@ -33,36 +31,23 @@ Every behaviour the stand-in models, and what it rests on. Resend's documentatio
 
 ## Emails
 
-| Behaviour                                                                         | Basis                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /emails` answers 200 with the `id` of the email                             | doc `api-reference/emails/send-email`                                                                                                                                                                |
-| An invalid email is refused with 422                                              | doc `knowledge-base/what-email-addresses-to-use-for-testing` for blocked domains, doc `api-reference/errors` for a missing field. Assumed for the rest: that page lists `validation_error` under 400 |
-| `from`, `to` and `subject` are required: 422 `missing_required_field`             | doc `api-reference/emails/send-email`, doc `api-reference/errors`; the message is assumed                                                                                                            |
-| …and one of `html`, `text` or `template`                                          | assumed                                                                                                                                                                                              |
-| An address is `email` or `Name <email>`, with an optional quoted name             | doc `api-reference/emails/send-email`; the quoted name is RFC 5322, and Resend accepting it is assumed                                                                                               |
-| `to` holds at most 50 addresses                                                   | doc `api-reference/emails/send-email`                                                                                                                                                                |
-| A recipient at `example.com` or `test.com` is refused with 422                    | doc `knowledge-base/what-email-addresses-to-use-for-testing`; the wording is assumed                                                                                                                 |
-| At most 75 tags                                                                   | doc `dashboard/emails/tags`                                                                                                                                                                          |
-| A tag's name and value hold 1 to 256 ASCII letters, digits, underscores or dashes | doc `api-reference/emails/send-email`; the minimum of 1 is assumed                                                                                                                                   |
-| `scheduled_at` is at most 30 days ahead                                           | doc `dashboard/emails/schedule-email`                                                                                                                                                                |
-| `scheduled_at` in words, such as `in 1 min`                                       | doc `dashboard/emails/schedule-email` (not modelled: the module sends ISO 8601 only)                                                                                                                 |
-| An attachment has `content` or `path`, or the answer is 422 `invalid_attachment`  | doc `api-reference/errors`                                                                                                                                                                           |
-| A `content_id` has fewer than 128 characters                                      | doc `dashboard/emails/embed-inline-images`                                                                                                                                                           |
-| `.exe`, `.bat`, `.js` and `.vbs` files are refused                                | doc `knowledge-base/what-attachment-types-are-not-supported`, which lists more; the 422 is assumed                                                                                                   |
-| The 40 MB limit of an email                                                       | doc `dashboard/emails/attachments` (not modelled)                                                                                                                                                    |
+| Behaviour                                                             | Basis                                                                                                                                                                                                |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /emails` answers 200 with the `id` of the email                 | doc `api-reference/emails/send-email`                                                                                                                                                                |
+| An invalid email is refused with 422                                  | doc `knowledge-base/what-email-addresses-to-use-for-testing` for blocked domains, doc `api-reference/errors` for a missing field. Assumed for the rest: that page lists `validation_error` under 400 |
+| `from`, `to` and `subject` are required: 422 `missing_required_field` | doc `api-reference/emails/send-email`, doc `api-reference/errors`; the message is assumed                                                                                                            |
+| …and one of `html`, `text` or `template`                              | assumed                                                                                                                                                                                              |
+| An address is `email` or `Name <email>`, with an optional quoted name | doc `api-reference/emails/send-email`; the quoted name is RFC 5322, and Resend accepting it is assumed                                                                                               |
+| `scheduled_at` in words, such as `in 1 min`                           | doc `dashboard/emails/schedule-email` (not modelled: the module sends ISO 8601 only)                                                                                                                 |
+| The 40 MB limit of an email                                           | doc `dashboard/emails/attachments` (not modelled)                                                                                                                                                    |
 
 ## Templates
 
-| Behaviour                                                                  | Basis                                                                                     |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `template` takes the ID or the alias of a published template               | doc `api-reference/emails/send-email`                                                     |
-| …and is refused beside `html` or `text`                                    | doc `api-reference/emails/send-email`                                                     |
-| `from` and `subject` may come from the template, and the request's own win | doc `api-reference/emails/send-email`                                                     |
-| A variable without a value or a fallback is refused as a validation error  | doc `dashboard/templates/template-variables` ("Validation errors")                        |
-| A variable is a string or a number                                         | doc `api-reference/emails/send-email`                                                     |
-| An unknown or unpublished template is refused with 422                     | doc `api-reference/emails/send-email` ("Only published templates"); the 422 is assumed    |
-| `order-confirmation`, with `PRODUCT` and `PRICE`                           | the example of doc `dashboard/templates/template-variables`; `PRICE` has no fallback here |
-| `bare`, without a sender or a subject                                      | made up, to test the fields a template leaves out                                         |
+| Behaviour                                                                  | Basis                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `template` takes the ID or the alias of a published template               | doc `api-reference/emails/send-email`                       |
+| `from` and `subject` may come from the template, and the request's own win | doc `api-reference/emails/send-email`                       |
+| `order-confirmation`, with a sender and a subject                          | the example of doc `dashboard/templates/template-variables` |
 
 ## Batches
 

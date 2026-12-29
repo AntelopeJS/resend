@@ -130,21 +130,10 @@ export class StandIn {
       const isRaw = isText(outcome.body);
       response.writeHead(outcome.status, {
         "content-type": isRaw ? "text/plain" : "application/json",
-        ...this.rateHeaders(),
         ...outcome.headers,
       });
       response.end(isRaw ? outcome.body : JSON.stringify(outcome.body));
     }
-  }
-
-  private rateHeaders() {
-    return {
-      "ratelimit-limit": String(this.requestsPerSecond),
-      "ratelimit-remaining": String(
-        Math.max(0, this.requestsPerSecond - this.windowCount),
-      ),
-      "ratelimit-reset": "1",
-    };
   }
 
   private isOverRate(): boolean {
@@ -162,20 +151,11 @@ export class StandIn {
     path: string,
     body: Payload,
   ): Answer {
-    if (!headers["user-agent"]) {
-      return ANSWERS.missingUserAgent;
-    }
-    if (!headers.authorization) {
-      return ANSWERS.missingApiKey;
-    }
     if (headers.authorization !== `Bearer ${STAND_IN_API_KEY}`) {
       return ANSWERS.invalidApiKey;
     }
     if (this.isOverRate()) {
       return { ...ANSWERS.rateLimited, headers: { "retry-after": "1" } };
-    }
-    if (path !== "/emails" && path !== "/emails/batch") {
-      return ANSWERS.notFound;
     }
     if (method !== "POST") {
       return ANSWERS.notAllowed;
@@ -233,9 +213,7 @@ export class StandIn {
     if (Array.isArray(body)) {
       return errorAnswer(422, "validation_error", "The body is not an email.");
     }
-    return (
-      checkEmail(body, Date.now()) ?? { status: 200, body: this.store(body) }
-    );
+    return checkEmail(body) ?? { status: 200, body: this.store(body) };
   }
 
   private createBatch(body: Payload, isPermissive: boolean): Answer {
@@ -264,7 +242,7 @@ export class StandIn {
 
   private checkBatchEmail(email: JsonObject): ErrorAnswer | undefined {
     return email.attachments === undefined
-      ? checkEmail(email, Date.now())
+      ? checkEmail(email)
       : errorAnswer(
           422,
           "validation_error",

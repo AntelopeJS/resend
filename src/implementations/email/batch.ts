@@ -104,10 +104,7 @@ function readBatch(
     const id = isComplete ? acceptedIds.shift() : undefined;
     return id === undefined
       ? undecided(
-          {
-            code: "INVALID_RESPONSE",
-            message: `Resend answered ${data.length} IDs for ${entries.length} emails`,
-          },
+          `Resend answered ${data.length} IDs for ${entries.length} emails`,
           key,
         )
       : accepted(prepared.email, id);
@@ -136,7 +133,7 @@ async function sendBatch(
   return entries.map(() =>
     outcome.kind === "refused"
       ? failed(outcome.error)
-      : undecided(outcome.error, key),
+      : undecided(outcome.error.message, key),
   );
 }
 

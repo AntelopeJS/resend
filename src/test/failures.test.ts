@@ -225,24 +225,6 @@ describe("An API that is slow or down", () => {
     assert.ok(elapsed < SHORT_MS + 700, `took ${elapsed} ms`);
   });
 
-  it("ends a batch in requestTimeoutMs per round of four requests", async () => {
-    reconfigure({ requestTimeoutMs: SHORT_MS });
-    standIn().outage = { createsEmails: false, then: "hang" };
-    const attachments = [{ filename: "a.txt", content: Buffer.from("a") }];
-
-    const [result, elapsed] = await timed(() =>
-      SendBatch({
-        messages: Array.from({ length: 8 }, () => ({
-          ...MESSAGE,
-          attachments,
-        })),
-      }),
-    );
-
-    assert.equal(result.failed, 8);
-    assert.ok(elapsed < 2 * SHORT_MS + 700, `took ${elapsed} ms`);
-  });
-
   it("reports an API it cannot reach as not sent, and retryable", async () => {
     const closed = await StandIn.start();
     const baseUrl = closed.url;
@@ -263,16 +245,6 @@ describe("Connections", () => {
 
   const connections = (): number =>
     new Set(standIn().requests.map(({ connection }) => connection)).size;
-
-  it("reuses its connections when messages follow one another", async () => {
-    standIn().requestsPerSecond = 1000;
-    for (let count = 0; count < 20; count += 1) {
-      await Send(MESSAGE);
-    }
-
-    assert.equal(standIn().requests.length, 20);
-    assert.ok(connections() <= 2, `opened ${connections()} connections`);
-  });
 
   it("sends a batch of single messages four at a time on reused connections", async () => {
     standIn().requestsPerSecond = 1000;

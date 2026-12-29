@@ -63,15 +63,7 @@ export default defineConfig({
 });
 ```
 
-| Key                | Description                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `apiKey`           | Required Resend API key, supplied through `RESEND_API_KEY` in the example. A key restricted to sending is enough.              |
-| `defaultSender`    | Optional sender, an address or `{ email, name? }`, used when a message has no `from`.                                          |
-| `emailWhitelist`   | Optional array of regular-expression strings applied to `to`, `cc` and `bcc`. An omitted or empty array allows all recipients. |
-| `requestTimeoutMs` | Optional limit on one API request, its retries included, in milliseconds. Default 30000.                                       |
-| `baseUrl`          | Optional URL of the API. Default `https://api.resend.com`.                                                                     |
-
-Without a message sender or `defaultSender`, sending returns a `MISSING_SENDER` error. To restrict development recipients, set `emailWhitelist` to an array such as `["@example\\.com$"]`.
+Without a message sender or `defaultSender`, sending returns a `MISSING_SENDER` error. To restrict development recipients, set `emailWhitelist` to an array such as `["@example\\.com$"]`. See [Introduction](./docs/1.introduction.md#configuration) for every configuration key.
 
 > **Warning:** If filtering leaves no `to` recipients, the module skips the send and returns a successful response without a message ID, even if `cc` or `bcc` recipients remain. Do not treat this response as proof of delivery.
 
@@ -129,15 +121,10 @@ Use the Node.js version in `.nvmrc` and the pnpm version in the `packageManager`
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm prepack
-pnpm lint
-pnpm format:check
-pnpm knip
-pnpm typecheck
-pnpm test
+pnpm run checks
 ```
 
-The tests run on a local stand-in of the Resend API. They need no API key and send no email. Nobody has run them on a real account yet; [Testing](./docs/4.testing.md#run-on-a-real-account) says how. Read the [contribution guidelines](CONTRIBUTING.md) before opening a pull request.
+The tests run on a local stand-in of the Resend API. They need no API key and send no email. Nobody has run them on a real account yet; [Testing](./docs/4.testing.md#run-on-a-real-account) says how. Read the [contribution guidelines](https://github.com/AntelopeJS/.github/blob/main/CONTRIBUTING.md) before opening a pull request.
 
 ## Part of AntelopeJS
 
