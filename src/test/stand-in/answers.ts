@@ -19,14 +19,7 @@ export function errorAnswer(
 }
 
 export const ANSWERS = {
-  missingUserAgent: { status: 403, body: "error code: 1010" },
-  missingApiKey: errorAnswer(401, "missing_api_key", "Missing API Key"),
   invalidApiKey: errorAnswer(401, "validation_error", "API key is invalid"),
-  notFound: errorAnswer(
-    404,
-    "not_found",
-    "The requested endpoint does not exist.",
-  ),
   notAllowed: errorAnswer(
     405,
     "method_not_allowed",

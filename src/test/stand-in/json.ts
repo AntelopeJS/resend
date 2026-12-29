@@ -8,10 +8,6 @@ export function isText(value: unknown): value is string {
   return typeof value === "string";
 }
 
-export function isTemplateValue(value: unknown): value is number | string {
-  return typeof value === "string" || typeof value === "number";
-}
-
 export type Payload = JsonObject | JsonObject[];
 
 export function isPayload(value: unknown): value is Payload {

@@ -48,7 +48,7 @@ export async function sendOne(
     case "refused":
       return failed(outcome.error);
     case "unknown":
-      return undecided(outcome.error, retryKey);
+      return undecided(outcome.error.message, retryKey);
   }
 }
 

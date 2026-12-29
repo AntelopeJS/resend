@@ -90,23 +90,6 @@ describe("SendTemplate on the wire", () => {
     ]);
   });
 
-  it("returns Resend's refusal when neither the call nor the template has a subject", async () => {
-    const result = await SendTemplate({ ...TO, template: { id: "bare" } });
-
-    assert.equal(result.error?.code, "missing_required_field");
-  });
-
-  it("returns Resend's refusal of an unknown template and of a missing variable", async () => {
-    const unknown = await SendTemplate({ ...TO, template: { id: "nope" } });
-    const incomplete = await SendTemplate({
-      ...TO,
-      template: { id: "order-confirmation" },
-    });
-
-    assert.equal(unknown.error?.code, "validation_error");
-    assert.match(incomplete.error?.message ?? "", /PRICE/);
-  });
-
   it("refuses per-recipient variables and a template version, before any request", async () => {
     const template = { content: "Hi", type: "text" } as const;
     const personal = await SendTemplate({

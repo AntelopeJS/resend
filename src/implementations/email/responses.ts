@@ -20,11 +20,11 @@ export function failed(error: EmailError): EmailResponse {
   };
 }
 
-export function undecided(error: EmailError, key: RetryKey): EmailResponse {
+export function undecided(message: string, key: RetryKey): EmailResponse {
   return {
     ...failed({
       code: "UNKNOWN_OUTCOME",
-      message: `${error.message.replace(/\.$/, "")}. Resend may have accepted the email. To retry without sending it twice, repeat the same call within 24 hours with ${key.option} "${key.value}"`,
+      message: `${message.replace(/\.$/, "")}. Resend may have accepted the email. To retry without sending it twice, repeat the same call within 24 hours with ${key.option} "${key.value}"`,
       retryable: key.isSuppliedByCaller,
     }),
     status: "unknown",

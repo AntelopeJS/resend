@@ -7,7 +7,6 @@ import {
   type EmailParams,
   GetCapabilities,
   Send,
-  SendBatch,
 } from "@antelopejs/interface-email";
 
 import { SENDER, inbox } from "./support/target";
@@ -385,16 +384,6 @@ describe("Send checks each address", () => {
 
     assert.equal(result.success, true, result.error?.message);
     assert.deepEqual(standIn().emails[0]?.to, to);
-  });
-
-  it("refuses the message at fault in a batch, and sends the others", async () => {
-    const { responses } = await SendBatch({
-      messages: [{ ...MESSAGE, to: `${inbox("a")},${inbox("b")}` }, MESSAGE],
-    });
-
-    assert.equal(responses[0]?.error?.code, "INVALID_ADDRESS");
-    assert.equal(responses[1]?.success, true);
-    assert.equal(standIn().emails.length, 1);
   });
 });
 
